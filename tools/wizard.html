@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مولّد playlists.json — بلا برمجة</title>
+<style>
+  :root { --bg:#0f1117; --card:#171a23; --line:#2a2f3d; --fg:#e7ecf5; --muted:#8b93a7; --accent:#3ddc97; --accent2:#4c9aff; --danger:#ff6b6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:linear-gradient(180deg,#0f1117,#131725 60%); color:var(--fg);
+         font-family:system-ui,"Segoe UI",Tahoma,sans-serif; padding:24px; line-height:1.7; }
+  .wrap { max-width:820px; margin:0 auto; }
+  h1 { font-size:24px; margin:0 0 6px; }
+  p.sub { color:var(--muted); margin:0 0 22px; font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px; }
+  .row { display:flex; gap:8px; margin-bottom:10px; align-items:center; flex-wrap:wrap; }
+  input[type=text], input[type=url] { flex:1 1 200px; min-width:140px; background:#0c0f16; color:var(--fg);
+        border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:14px; font-family:inherit; }
+  input:focus { outline:none; border-color:var(--accent2); }
+  button { border:0; border-radius:10px; padding:10px 16px; font-size:14px; font-weight:700;
+           cursor:pointer; font-family:inherit; }
+  .btn-main { background:var(--accent); color:#06281a; }
+  .btn-ghost { background:#222839; color:var(--fg); }
+  .btn-del { background:#2a1c22; color:var(--danger); padding:10px 12px; }
+  pre { background:#0b0e14; border:1px solid var(--line); border-radius:12px; padding:14px;
+        overflow:auto; direction:ltr; text-align:left; font-size:13px; color:#b7f5d8; margin:0; }
+  .hint { font-size:13px; color:var(--muted); }
+  .ok { color:var(--accent); font-weight:700; }
+  .warn { color:#ffc857; }
+  ol { padding-inline-start:20px; }
+  ol li { margin-bottom:8px; font-size:14.5px; }
+  code { background:#0b0e14; padding:2px 6px; border-radius:6px; font-size:13px; direction:ltr; display:inline-block; }
+  .badge { display:inline-block; background:#1d2534; color:var(--muted); border-radius:999px;
+           padding:3px 10px; font-size:12px; margin-inline-start:8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>مولّد <code>playlists.json</code></h1>
+  <p class="sub">اكتب اسم المصدر ورابط قائمته (M3U/M3U8) → انسخ الناتج → الصقه في ملف <code>playlists.json</code> بمستودعك على GitHub. لا برمجة، ولا إعادة بناء.</p>
+
+  <div class="card">
+    <div id="rows"></div>
+    <div class="row" style="margin-top:6px">
+      <button class="btn-ghost" onclick="addRow()">+ إضافة مصدر</button>
+      <button class="btn-ghost" onclick="loadSample()">مثال جاهز</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <strong>الناتج</strong>
+      <div class="row" style="margin:0">
+        <button class="btn-main" onclick="copyOut()">نسخ</button>
+        <button class="btn-ghost" onclick="downloadOut()">تنزيل الملف</button>
+      </div>
+    </div>
+    <pre id="out">{
+  "playlists": []
+}</pre>
+    <p class="hint" id="status" style="margin:10px 0 0"></p>
+  </div>
+
+  <div class="card">
+    <strong>الخطوات (مرة واحدة، ٥ دقائق)</strong>
+    <ol>
+      <li>افتح مستودعك على GitHub → اضغط الملف <code>playlists.json</code>.</li>
+      <li>اضغط أيقونة القلم ✏️ → امسح كل شيء → الصق الناتج من فوق.</li>
+      <li>أسفل الصفحة: <strong>Commit changes</strong>. خلاص — التطبيق يقرأ التحديث خلال دقائق.</li>
+      <li>لملف جديد: <strong>Add file → Create new file</strong> → اسم الملف <code>playlists.json</code> بالضبط.</li>
+    </ol>
+    <p class="hint">رابط الملف سيكون بالشكل: <code>https://raw.githubusercontent.com/اسمك/اسم-المستودع/main/playlists.json</code></p>
+  </div>
+</div>
+
+<script>
+const rowsEl = document.getElementById('rows');
+const outEl  = document.getElementById('out');
+const statusEl = document.getElementById('status');
+
+function addRow(name = '', url = '') {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = `
+    <input type="text" placeholder="اسم المصدر (مثال: قنواتي)" value="${esc(name)}" class="nm">
+    <input type="url"  placeholder="https://.../list.m3u" value="${esc(url)}" class="ur">
+    <button class="btn-del" title="حذف">✕</button>`;
+  row.querySelector('button').onclick = () => { row.remove(); render(); };
+  row.querySelectorAll('input').forEach(i => i.addEventListener('input', render));
+  rowsEl.appendChild(row);
+  render();
+}
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+function read() {
+  return [...rowsEl.querySelectorAll('.row')].map(r => ({
+    name: r.querySelector('.nm').value.trim(),
+    url:  r.querySelector('.ur').value.trim()
+  })).filter(x => x.url.length > 0);
+}
+
+function render() {
+  const items = read();
+  const clean = items.map((x, i) => ({
+    name: x.name || ('قائمة ' + (i + 1)),
+    url: x.url
+  }));
+  outEl.textContent = JSON.stringify({ playlists: clean }, null, 2);
+
+  const bad = clean.filter(x => !/^https?:\/\//i.test(x.url));
+  const looksM3u = clean.filter(x => /\.m3u8?($|\?)/i.test(x.url));
+  let msg = '';
+  if (clean.length === 0) msg = '<span class="warn">أضف مصدراً واحداً على الأقل.</span>';
+  else if (bad.length) msg = '<span class="warn">' + bad.length + ' رابط لا يبدأ بـ http/https — لن يعمل.</span>';
+  else msg = '<span class="ok">✓ ' + clean.length + ' مصدر جاهز</span>' +
+             (looksM3u.length < clean.length ? ' <span class="badge">تنبيه: ' + (clean.length - looksM3u.length) + ' رابط لا ينتهي بـ .m3u — تأكد أنه ملف قائمة فعلاً</span>' : '');
+  statusEl.innerHTML = msg;
+}
+
+function loadSample() {
+  rowsEl.innerHTML = '';
+  addRow('قنواتي', 'https://example.com/my-list.m3u');
+  addRow('قائمة ثانية', 'https://example.com/second.m3u8');
+}
+
+function copyOut() {
+  navigator.clipboard.writeText(outEl.textContent).then(() => {
+    statusEl.innerHTML = '<span class="ok">✓ تم النسخ</span>';
+  }).catch(() => {
+    const r = document.createRange(); r.selectNode(outEl);
+    getSelection().removeAllRanges(); getSelection().addRange(r);
+    statusEl.innerHTML = '<span class="warn">حدّد النص يدوياً وانسخه (Ctrl+C)</span>';
+  });
+}
+
+function downloadOut() {
+  const blob = new Blob([outEl.textContent], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'playlists.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+addRow();
+</script>
+</body>
+</html>

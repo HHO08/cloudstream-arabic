@@ -1,0 +1,8 @@
+{
+  "name": "Arabic Cloudstream",
+  "description": "مستودع عربي: بث مباشر + سينما عربية، مع محرك مشترك للترجمة والجودة والحلقات",
+  "manifestVersion": 1,
+  "pluginLists": [
+    "https://raw.githubusercontent.com/HHO08/cloudstream-arabic/builds/plugins.json"
+  ]
+}
